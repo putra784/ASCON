@@ -1,0 +1,19 @@
+# Virtual Environment
+secure_share/venv/
+secure_share/.env/
+
+# Python Cache
+__pycache__/
+*.pyc
+
+# VS Code
+.vscode/
+
+# Logs
+*.log
+
+# Database
+*.db
+
+# Uploads
+uploads/

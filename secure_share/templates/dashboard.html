@@ -1,0 +1,419 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — SecureShare{% endblock %}
+
+{% block content %}
+<style>
+  /* ── Stat cards ──────────────────────────── */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .stat-value { font-size: 24px; font-weight: 600; color: var(--text); }
+  .stat-value.green { color: var(--green); }
+  .stat-sub   { font-size: 11px; color: var(--hint); margin-top: 2px; }
+
+  /* ── Encryption banner ───────────────────── */
+  .enc-banner {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 16px;
+    background: var(--green-light);
+    border: 1px solid var(--green-mid);
+    border-radius: var(--radius-sm);
+    margin-bottom: 28px;
+  }
+  .enc-banner svg { flex-shrink: 0; color: var(--green); }
+  .enc-banner span { font-size: 13px; color: var(--green-dark); }
+
+  /* ── Section label ───────────────────────── */
+  .section-label {
+    font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.07em;
+    color: var(--hint); margin-bottom: 12px;
+  }
+
+  /* ── Upload zone ─────────────────────────── */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 36px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    margin-bottom: 32px;
+    position: relative;
+  }
+  .upload-zone.dragover {
+    border-color: var(--green);
+    background: var(--green-light);
+  }
+  .upload-icon {
+    width: 48px; height: 48px;
+    background: var(--green-light);
+    border-radius: 12px;
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-bottom: 12px;
+    color: var(--green);
+  }
+  .upload-icon svg { width: 24px; height: 24px; }
+  .upload-title { font-size: 15px; font-weight: 500; margin-bottom: 4px; }
+  .upload-sub   { font-size: 13px; color: var(--muted); }
+  .btn-upload {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 16px; padding: 9px 20px;
+    background: var(--green); color: #fff;
+    border: none; border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn-upload:hover  { background: #188a65; }
+  .btn-upload:active { transform: scale(0.98); }
+  .upload-input { display: none; }
+
+  /* upload progress bar */
+  .upload-progress {
+    display: none; margin-top: 14px;
+    height: 4px; background: var(--border);
+    border-radius: 4px; overflow: hidden;
+  }
+  .upload-progress-bar {
+    height: 100%; width: 0%; background: var(--green);
+    border-radius: 4px; transition: width 0.3s;
+  }
+  .upload-status { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  /* ── File list ───────────────────────────── */
+  .file-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .file-row {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    transition: border-color 0.15s;
+  }
+  .file-row:hover { border-color: var(--border-md); }
+
+  .file-icon {
+    width: 38px; height: 38px; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .file-icon svg { width: 18px; height: 18px; }
+  .file-icon.pdf   { background: var(--coral-light);  color: var(--coral); }
+  .file-icon.img   { background: var(--green-light);  color: var(--green); }
+  .file-icon.doc   { background: var(--blue-light);   color: var(--blue);  }
+  .file-icon.zip   { background: var(--amber-light);  color: var(--amber); }
+  .file-icon.other { background: var(--bg);           color: var(--muted); }
+
+  .file-info { flex: 1; min-width: 0; }
+  .file-name-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .file-name {
+    font-size: 14px; font-weight: 500; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 340px;
+  }
+  .badge-enc {
+    display: inline-flex; align-items: center; gap: 3px;
+    font-size: 10px; font-weight: 600;
+    padding: 2px 7px; border-radius: 20px;
+    background: var(--green-light); color: var(--green-dark);
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .badge-enc svg { width: 9px; height: 9px; }
+  .file-meta { font-size: 12px; color: var(--hint); margin-top: 3px; }
+
+  .file-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .icon-btn {
+    width: 32px; height: 32px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: transparent; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted);
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .icon-btn svg { width: 16px; height: 16px; }
+  .icon-btn:hover               { background: var(--bg); }
+  .icon-btn.danger:hover        { background: var(--red-light); color: var(--red); border-color: #F7C1C1; }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center; padding: 48px 24px;
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+  }
+  .empty-icon { font-size: 32px; color: var(--hint); margin-bottom: 12px; }
+  .empty-state h3 { font-size: 15px; font-weight: 500; margin-bottom: 6px; }
+  .empty-state p  { font-size: 13px; color: var(--muted); }
+
+  /* Confirm modal */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(0,0,0,0.35);
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-card {
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    padding: 28px 28px 24px;
+    width: 340px; max-width: 90vw;
+  }
+  .modal-title { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+  .modal-desc  { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .btn-cancel {
+    padding: 8px 16px; font-size: 13px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); background: transparent;
+    cursor: pointer; color: var(--text);
+  }
+  .btn-danger {
+    padding: 8px 16px; font-size: 13px; border: none;
+    border-radius: var(--radius-sm); background: var(--red); color: #fff;
+    cursor: pointer; font-weight: 500;
+  }
+  .btn-danger:hover { background: #c43b3a; }
+</style>
+
+<!-- Stats -->
+<div class="stats">
+  <div class="stat-card">
+    <div class="stat-label">Total file</div>
+    <div class="stat-value">{{ files|length }}</div>
+    <div class="stat-sub">milik akun ini</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Dienkripsi</div>
+    <div class="stat-value green">{{ files|length }}</div>
+    <div class="stat-sub">100% ASCON-128</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Upload terakhir</div>
+    <div class="stat-value" style="font-size:15px;padding-top:5px">
+      {% if files %}{{ files[0].created_at.strftime('%d %b %Y') }}{% else %}—{% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Encryption notice -->
+<div class="enc-banner">
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+  </svg>
+  <span>Semua file disimpan dalam bentuk terenkripsi di server. Hanya Anda yang bisa mendekripsinya.</span>
+</div>
+
+<!-- Upload -->
+<p class="section-label">Upload file baru</p>
+<div class="upload-zone" id="uploadZone">
+  <div class="upload-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/>
+      <path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/>
+    </svg>
+  </div>
+  <p class="upload-title">Seret file ke sini</p>
+  <p class="upload-sub">atau klik tombol di bawah untuk memilih dari perangkat Anda</p>
+  <button type="button" class="btn-upload" id="uploadBtn">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+    </svg>
+    Pilih file
+  </button>
+  <input type="file" class="upload-input" id="fileInput" />
+  <div class="upload-progress" id="uploadProgress">
+    <div class="upload-progress-bar" id="progressBar"></div>
+  </div>
+  <p class="upload-status" id="uploadStatus"></p>
+</div>
+
+<!-- File list -->
+<p class="section-label">File Anda</p>
+
+{% if files %}
+<div class="file-list">
+  {% for f in files %}
+  {% set ext = f.original_name.rsplit('.', 1)[-1].lower() if '.' in f.original_name else '' %}
+  <div class="file-row">
+    <!-- Icon by type -->
+    {% if ext in ['pdf'] %}
+    <div class="file-icon pdf">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>
+        <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
+      </svg>
+    </div>
+    {% elif ext in ['jpg','jpeg','png','gif','webp','svg'] %}
+    <div class="file-icon img">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/>
+        <polyline points="21 15 16 10 5 21"/>
+      </svg>
+    </div>
+    {% elif ext in ['doc','docx','txt','md'] %}
+    <div class="file-icon doc">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>
+        <line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+      </svg>
+    </div>
+    {% elif ext in ['zip','rar','7z','tar','gz'] %}
+    <div class="file-icon zip">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
+      </svg>
+    </div>
+    {% else %}
+    <div class="file-icon other">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"/><polyline points="13 2 13 9 20 9"/>
+      </svg>
+    </div>
+    {% endif %}
+
+    <div class="file-info">
+      <div class="file-name-row">
+        <span class="file-name" title="{{ f.original_name }}">{{ f.original_name }}</span>
+        <span class="badge-enc">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
+          </svg>
+          ASCON-128
+        </span>
+      </div>
+      <p class="file-meta">Diupload {{ f.created_at.strftime('%d %b %Y, %H:%M') }}</p>
+    </div>
+
+    <div class="file-actions">
+      <a href="{{ url_for('files.download', file_id=f.id) }}" class="icon-btn" title="Download">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+      </a>
+      <button class="icon-btn danger" title="Hapus"
+              onclick="confirmDelete({{ f.id }}, '{{ f.original_name|replace("'", "\\'") }}')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+          <path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
+    </svg>
+  </div>
+  <h3>Belum ada file</h3>
+  <p>Upload file pertama Anda dan kami akan mengenkripsinya secara otomatis.</p>
+</div>
+{% endif %}
+
+<!-- Delete confirm modal -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal-card">
+    <p class="modal-title">Hapus file?</p>
+    <p class="modal-desc" id="modalDesc">File akan dihapus permanen dan tidak bisa dipulihkan.</p>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Batal</button>
+      <form id="deleteForm" method="post" style="margin:0">
+        <button type="submit" class="btn-danger">Hapus</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* ── Upload with XHR + progress ── */
+const zone      = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+const uploadBtn = document.getElementById('uploadBtn');
+const progress  = document.getElementById('uploadProgress');
+const bar       = document.getElementById('progressBar');
+const status    = document.getElementById('uploadStatus');
+
+uploadBtn.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) doUpload(fileInput.files[0]); });
+
+zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('dragover'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+zone.addEventListener('drop', e => {
+  e.preventDefault(); zone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) doUpload(e.dataTransfer.files[0]);
+});
+
+function doUpload(file) {
+  const fd = new FormData();
+  fd.append('file', file);
+
+  progress.style.display = 'block';
+  bar.style.width = '0%';
+  status.textContent = 'Mengenkripsi dan mengunggah…';
+  uploadBtn.disabled = true;
+
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/upload');
+
+  xhr.upload.onprogress = e => {
+    if (e.lengthComputable) {
+      bar.style.width = Math.round(e.loaded / e.total * 90) + '%';
+    }
+  };
+
+  xhr.onload = () => {
+    bar.style.width = '100%';
+    if (xhr.status === 201) {
+      showToast('File berhasil diupload dan dienkripsi', 'success');
+      setTimeout(() => location.reload(), 900);
+    } else {
+      const res = JSON.parse(xhr.responseText);
+      showToast(res.error || 'Upload gagal', 'error');
+      progress.style.display = 'none';
+      uploadBtn.disabled = false;
+      status.textContent = '';
+    }
+  };
+
+  xhr.onerror = () => {
+    showToast('Terjadi kesalahan jaringan', 'error');
+    progress.style.display = 'none';
+    uploadBtn.disabled = false;
+  };
+
+  xhr.send(fd);
+}
+
+/* ── Delete modal ── */
+function confirmDelete(id, name) {
+  document.getElementById('modalDesc').textContent =
+    '"' + name + '" akan dihapus permanen.';
+  document.getElementById('deleteForm').action = '/delete/' + id;
+  document.getElementById('deleteModal').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('deleteModal').classList.remove('open');
+}
+document.getElementById('deleteModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+</script>
+{% endblock %}

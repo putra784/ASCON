@@ -1,0 +1,4 @@
+flask
+pyascon
+pymysql
+bcrypt
