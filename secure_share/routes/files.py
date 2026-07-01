@@ -1,6 +1,7 @@
 import os
 import uuid
 import io
+import time
 from datetime import datetime
 
 from models import (
@@ -77,7 +78,10 @@ def upload():
     user_id       = session["user_id"]
 
     key = generate_key()
+    t_start = time.perf_counter()
     ciphertext, nonce = encrypt_file(plaintext, key, original_name.encode("utf-8"))
+    t_end = time.perf_counter()
+    print(f"[DEBUG] Enkripsi '{original_name}' ({len(plaintext)} bytes) selesai dalam {t_end - t_start:.6f} detik")
     enc_blob = pack_enc_file(original_name, nonce, ciphertext)
 
     stored_filename = f"{uuid.uuid4().hex}.enc"
@@ -159,8 +163,12 @@ def decrypt():
         try:
             data = enc_file.read()
             original_name, nonce, ciphertext = unpack_enc_file(data)
+            t_start = time.perf_counter()
             plaintext = decrypt_file(ciphertext, key, nonce, original_name.encode("utf-8"))
+            t_end = time.perf_counter()
+            print(f"[DEBUG] Dekripsi '{original_name}' ({len(ciphertext)} bytes) selesai dalam {t_end - t_start:.6f} detik")
         except ValueError:
+            print(f"[DEBUG] Dekripsi GAGAL (key salah / file dimanipulasi)")
             flash("Key tidak valid atau file telah dimodifikasi.", "error")
             return render_template("decrypt.html")
 
