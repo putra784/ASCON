@@ -32,9 +32,15 @@ def decrypt_file(ciphertext: bytes, key: bytes, nonce: bytes, associated_data: b
             ciphertext=ciphertext,
             variant=ALGORITHM
         )
-        return plaintext
     except Exception:
         raise ValueError("Dekripsi gagal: Authentication tag tidak valid. File mungkin corrupt, key salah, atau dimanipulasi.")
+
+    if plaintext is None:
+        # Library ascon tidak melempar exception saat verifikasi tag gagal,
+        # melainkan mengembalikan None. Harus dicek manual di sini.
+        raise ValueError("Dekripsi gagal: Authentication tag tidak valid. File mungkin corrupt, key salah, atau dimanipulasi.")
+
+    return plaintext
 
 
 def pack_enc_file(original_name: str, nonce: bytes, ciphertext: bytes) -> bytes:

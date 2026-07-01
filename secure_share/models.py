@@ -2,6 +2,7 @@ import pymysql
 import pymysql.cursors
 import os
 import secrets
+from config import SHARE_EXPIRY_MINUTES
 
 def get_conn():
     return pymysql.connect(
@@ -88,8 +89,8 @@ def create_or_get_share(file_id, user_id):
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT token FROM file_shares WHERE file_id=%s AND created_by=%s AND is_active=1",
-                (file_id, user_id)
+                "SELECT token FROM file_shares WHERE file_id=%s AND created_by=%s AND is_active=1 AND created_at > (NOW() - INTERVAL %s MINUTE)",
+                (file_id, user_id, SHARE_EXPIRY_MINUTES)
             )
             existing = cur.fetchone()
             if existing:
@@ -116,8 +117,8 @@ def get_share_by_token(token):
                 FROM file_shares fs
                 JOIN files f ON f.id = fs.file_id
                 JOIN users u ON u.id = f.user_id
-                WHERE fs.token=%s AND fs.is_active=1
-            """, (token,))
+                WHERE fs.token=%s AND fs.is_active=1 AND fs.created_at > (NOW() - INTERVAL %s MINUTE)
+            """, (token, SHARE_EXPIRY_MINUTES))
             return cur.fetchone()
 
 

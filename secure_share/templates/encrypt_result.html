@@ -129,6 +129,8 @@
   document.getElementById('rTimestamp').textContent     = data.timestamp || '-';
   document.getElementById('rKey').textContent           = data.key || '-';
 
+  let keyCopied = false;
+
   document.getElementById('copyBtn').addEventListener('click', function() {
     const keyText = data.key || '';
 
@@ -148,6 +150,7 @@
       }
       document.body.removeChild(ta);
       if (ok) {
+        keyCopied = true;
         showToast('Key disalin ke clipboard', 'success');
       } else {
         showToast('Gagal menyalin. Salin manual ya.', 'error');
@@ -156,10 +159,18 @@
 
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(keyText)
-        .then(function() { showToast('Key disalin ke clipboard', 'success'); })
+        .then(function() { keyCopied = true; showToast('Key disalin ke clipboard', 'success'); })
         .catch(fallbackCopy);
     } else {
       fallbackCopy();
+    }
+  });
+
+  window.addEventListener('beforeunload', function(e) {
+    if (!keyCopied) {
+      e.preventDefault();
+      e.returnValue = '';
+      return '';
     }
   });
 
