@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — SecureShare{% endblock %}
+
+{% block content %}
+<style>
+  .admin-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .stat-value { font-size: 24px; font-weight: 600; color: var(--text); }
+  .stat-value.green { color: var(--green); }
+
+  .privacy-note {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 11px 16px;
+    background: var(--blue-light);
+    border: 1px solid var(--blue);
+    border-radius: var(--radius-sm);
+    margin-bottom: 28px;
+  }
+  .privacy-note svg { flex-shrink: 0; color: var(--blue); margin-top: 1px; }
+  .privacy-note span { font-size: 13px; color: var(--text); line-height: 1.5; }
+
+  .section-label {
+    font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.07em;
+    color: var(--hint); margin-bottom: 12px;
+  }
+
+  .user-table {
+    width: 100%; border-collapse: collapse;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .user-table th {
+    text-align: left; font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--hint);
+    padding: 10px 16px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .user-table td {
+    padding: 12px 16px; font-size: 14px; color: var(--text);
+    border-bottom: 1px solid var(--border);
+  }
+  .user-table tr:last-child td { border-bottom: none; }
+  .user-table tr:hover td { background: var(--bg); }
+
+  .count-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 26px; padding: 2px 8px;
+    background: var(--green-light); color: var(--green-dark);
+    border-radius: 20px; font-size: 12px; font-weight: 600;
+  }
+  .count-badge.zero { background: var(--bg); color: var(--hint); }
+  .muted-cell { color: var(--hint); font-size: 13px; }
+</style>
+
+<div class="admin-stats">
+  <div class="stat-card">
+    <div class="stat-label">Total pengguna</div>
+    <div class="stat-value">{{ totals.total_users }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Total file terenkripsi</div>
+    <div class="stat-value green">{{ totals.total_files }}</div>
+  </div>
+</div>
+<p class="section-label">Daftar pengguna</p>
+<table class="user-table">
+  <thead>
+    <tr>
+      <th>Username</th>
+      <th>Jumlah file</th>
+      <th>Upload terakhir</th>
+      <th>Roles</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in overview %}
+    <tr>
+      <td>{{ row.username }}</td>
+      <td>
+        <span class="count-badge {{ 'zero' if row.file_count == 0 }}">{{ row.file_count }}</span>
+      </td>
+      <td class="muted-cell">
+        {% if row.last_upload %}{{ row.last_upload.strftime('%d %b %Y, %H:%M') }}{% else %}Belum ada upload{% endif %}
+      </td>
+      <td>
+        {% if row.is_admin %}
+          <span class="role-badge admin">Admin</span>
+        {% else %}
+          <span class="role-badge user">User</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

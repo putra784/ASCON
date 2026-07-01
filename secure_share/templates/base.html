@@ -56,6 +56,16 @@
       background: var(--green);
       display: flex; align-items: center; justify-content: center;
     }
+
+    .nav-left { display: flex; align-items: center; gap: 24px; }
+    .nav-links { display: flex; gap: 4px; }
+    .nav-link {
+      font-size: 13px; color: var(--muted); text-decoration: none;
+      padding: 6px 10px; border-radius: var(--radius-sm);
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-link:hover, .nav-link.active { background: var(--bg); color: var(--text); }
+
     .nav-logo svg { width: 18px; height: 18px; color: #fff; }
     .nav-title { font-size: 15px; font-weight: 600; color: var(--text); }
     .nav-right { display: flex; align-items: center; gap: 10px; }
@@ -103,14 +113,23 @@
 
 {% if session.user_id %}
 <nav class="nav">
-  <a class="nav-brand" href="{{ url_for('files.dashboard') }}">
-    <div class="nav-logo">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-      </svg>
+  <div class="nav-left">
+    <a class="nav-brand" href="{{ url_for('files.dashboard') }}">
+      <div class="nav-logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </div>
+      <span class="nav-title">SecureShare</span>
+    </a>
+    <div class="nav-links">
+      <a class="nav-link {{ 'active' if request.endpoint == 'files.dashboard' }}" href="{{ url_for('files.dashboard') }}">Dashboard</a>
+      <a class="nav-link {{ 'active' if request.endpoint == 'files.decrypt' }}" href="{{ url_for('files.decrypt') }}">Decrypt</a>
+      {% if session.is_admin %}
+      <a class="nav-link {{ 'active' if request.endpoint == 'admin.dashboard' }}" href="{{ url_for('admin.dashboard') }}">Admin</a>
+      {% endif %}
     </div>
-    <span class="nav-title">SecureShare</span>
-  </a>
+  </div>
   <div class="nav-right">
     <div class="avatar">{{ session.username[:2].upper() }}</div>
     <span class="nav-username">{{ session.username }}</span>

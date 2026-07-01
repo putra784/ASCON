@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Decrypt File — SecureShare{% endblock %}
+
+{% block content %}
+<style>
+  .decrypt-wrap { max-width: 480px; margin: 0 auto; padding: 8px 0 40px; }
+  .decrypt-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 32px;
+  }
+  .decrypt-title { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .decrypt-sub { font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+
+  .form-group { margin-bottom: 18px; }
+  .form-label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--text); }
+  .form-input {
+    width: 100%; padding: 9px 13px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); font-size: 14px; color: var(--text);
+    background: var(--surface); outline: none; transition: border-color 0.15s;
+  }
+  .form-input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(29,158,117,0.12); }
+  .form-hint { font-size: 12px; color: var(--hint); margin-top: 5px; }
+
+  /* ── Custom file picker (menggantikan input file native) ── */
+  .file-picker-input { display: none; }
+  .file-picker {
+    display: flex; align-items: center; gap: 12px;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .file-picker:hover { border-color: var(--green); background: var(--green-light); }
+  .file-picker.has-file { border-style: solid; border-color: var(--green-mid); background: var(--green-light); }
+  .file-picker-icon {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: var(--green-light); color: var(--green);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .file-picker.has-file .file-picker-icon { background: var(--green); color: #fff; }
+  .file-picker-icon svg { width: 17px; height: 17px; }
+  .file-picker-text { flex: 1; min-width: 0; }
+  .file-picker-name {
+    font-size: 13px; font-weight: 500; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .file-picker-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .file-picker-browse {
+    flex-shrink: 0; font-size: 12px; font-weight: 500; color: var(--green);
+    padding: 5px 12px; border: 1px solid var(--green-mid); border-radius: var(--radius-sm);
+    background: var(--surface);
+  }
+
+  .btn-primary {
+    width: 100%; padding: 10px; background: var(--green); color: #fff; border: none;
+    border-radius: var(--radius-sm); font-size: 14px; font-weight: 500; cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn-primary:hover { background: #188a65; }
+  .btn-primary:active { transform: scale(0.98); }
+</style>
+
+<div class="decrypt-wrap">
+  <div class="decrypt-card">
+    <p class="decrypt-title">Decrypt File</p>
+    <p class="decrypt-sub">Upload file <strong>.enc</strong> hasil enkripsi, lalu masukkan key untuk memulihkan file asli.</p>
+
+    <form method="post" enctype="multipart/form-data" id="decryptForm">
+      <div class="form-group">
+        <label class="form-label">File terenkripsi (.enc)</label>
+        <label class="file-picker" id="filePicker" for="encfile">
+          <div class="file-picker-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <div class="file-picker-text">
+            <p class="file-picker-name" id="filePickerName">Belum ada file dipilih</p>
+            <p class="file-picker-sub" id="filePickerSub">Klik untuk memilih file .enc</p>
+          </div>
+          <span class="file-picker-browse">Pilih file</span>
+        </label>
+        <input class="file-picker-input" type="file" id="encfile" name="encfile" accept=".enc" required />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="key">Key</label>
+        <input class="form-input" type="text" id="key" name="key" placeholder="mis. 3f2a9c..." required autocomplete="off" style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace;" />
+        <p class="form-hint">Key didapat dari halaman hasil enkripsi saat file ini dibuat.</p>
+      </div>
+
+      <button type="submit" class="btn-primary">Decrypt</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const encfileInput   = document.getElementById('encfile');
+const filePicker     = document.getElementById('filePicker');
+const filePickerName = document.getElementById('filePickerName');
+const filePickerSub  = document.getElementById('filePickerSub');
+
+encfileInput.addEventListener('change', () => {
+  const file = encfileInput.files[0];
+  if (file) {
+    filePicker.classList.add('has-file');
+    filePickerName.textContent = file.name;
+    filePickerSub.textContent  = (file.size / 1024).toFixed(1) + ' KB';
+  } else {
+    filePicker.classList.remove('has-file');
+    filePickerName.textContent = 'Belum ada file dipilih';
+    filePickerSub.textContent  = 'Klik untuk memilih file .enc';
+  }
+});
+</script>
+{% endblock %}

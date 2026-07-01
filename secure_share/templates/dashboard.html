@@ -145,6 +145,7 @@
   .icon-btn svg { width: 16px; height: 16px; }
   .icon-btn:hover               { background: var(--bg); }
   .icon-btn.danger:hover        { background: var(--red-light); color: var(--red); border-color: #F7C1C1; }
+  .icon-btn.share:hover         { background: var(--blue-light); color: var(--blue); border-color: var(--blue); }
 
   /* Empty state */
   .empty-state {
@@ -186,6 +187,32 @@
     cursor: pointer; font-weight: 500;
   }
   .btn-danger:hover { background: #c43b3a; }
+
+  /* Share modal */
+  .modal-card.share-card { width: 400px; }
+  .share-link-box {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 9px 10px; margin-bottom: 14px;
+  }
+  .share-link-box input {
+    flex: 1; border: none; background: transparent; outline: none;
+    font-size: 12px; color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .btn-copy-share {
+    flex-shrink: 0; padding: 6px 12px; font-size: 12px; font-weight: 500;
+    background: var(--text); color: #fff; border: none; border-radius: var(--radius-sm); cursor: pointer;
+  }
+  .btn-copy-share:hover { opacity: .85; }
+  .share-key-note {
+    display: flex; gap: 8px; align-items: flex-start;
+    background: var(--amber-light); border: 1px solid var(--amber);
+    border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 18px;
+    font-size: 12px; color: #6b4a0e; line-height: 1.5;
+  }
+  .share-key-note svg { flex-shrink: 0; margin-top: 1px; color: var(--amber); }
+  .share-loading { font-size: 13px; color: var(--muted); padding: 8px 0; }
 </style>
 
 <!-- Stats -->
@@ -298,6 +325,13 @@
     </div>
 
     <div class="file-actions">
+      <button class="icon-btn share" title="Share"
+              onclick="doShare({{ f.id }})">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+        </svg>
+      </button>
       <a href="{{ url_for('files.download', file_id=f.id) }}" class="icon-btn" title="Download">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
@@ -336,6 +370,33 @@
       <form id="deleteForm" method="post" style="margin:0">
         <button type="submit" class="btn-danger">Hapus</button>
       </form>
+    </div>
+  </div>
+</div>
+
+<!-- Share modal -->
+<div class="modal-overlay" id="shareModal">
+  <div class="modal-card share-card">
+    <p class="modal-title">Bagikan file</p>
+    <p class="modal-desc">Siapa pun yang login dan punya link ini bisa melihat & mengunduh file terenkripsi.</p>
+
+    <div id="shareLoading" class="share-loading">Membuat link…</div>
+
+    <div id="shareContent" style="display:none">
+      <div class="share-link-box">
+        <input type="text" id="shareLinkInput" readonly />
+        <button type="button" class="btn-copy-share" id="copyShareBtn">Salin</button>
+      </div>
+      <div class="share-key-note">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 9v4M12 17h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+        </svg>
+        <p>Link ini hanya membuka file <strong>terenkripsi</strong>. Kirim key dekripsi secara terpisah agar penerima bisa membuka file.</p>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeShareModal()">Tutup</button>
     </div>
   </div>
 </div>
@@ -382,8 +443,10 @@ function doUpload(file) {
   xhr.onload = () => {
     bar.style.width = '100%';
     if (xhr.status === 201) {
-      showToast('File berhasil diupload dan dienkripsi', 'success');
-      setTimeout(() => location.reload(), 900);
+      const result = JSON.parse(xhr.responseText);
+      sessionStorage.setItem('encryptResult', JSON.stringify(result));
+      showToast('File berhasil dienkripsi', 'success');
+      setTimeout(() => { window.location.href = '/encrypt/result'; }, 700);
     } else {
       const res = JSON.parse(xhr.responseText);
       showToast(res.error || 'Upload gagal', 'error');
@@ -414,6 +477,60 @@ function closeModal() {
 }
 document.getElementById('deleteModal').addEventListener('click', function(e) {
   if (e.target === this) closeModal();
+});
+
+/* ── Share modal ── */
+const shareModal   = document.getElementById('shareModal');
+const shareLoading = document.getElementById('shareLoading');
+const shareContent = document.getElementById('shareContent');
+const shareInput   = document.getElementById('shareLinkInput');
+
+function doShare(fileId) {
+  shareModal.classList.add('open');
+  shareLoading.style.display = 'block';
+  shareContent.style.display = 'none';
+
+  fetch('/share/' + fileId, { method: 'POST' })
+    .then(res => {
+      if (!res.ok) throw new Error('gagal');
+      return res.json();
+    })
+    .then(data => {
+      shareInput.value = data.share_url;
+      shareLoading.style.display = 'none';
+      shareContent.style.display = 'block';
+    })
+    .catch(() => {
+      showToast('Gagal membuat link share', 'error');
+      closeShareModal();
+    });
+}
+
+function closeShareModal() {
+  shareModal.classList.remove('open');
+}
+shareModal.addEventListener('click', function(e) {
+  if (e.target === this) closeShareModal();
+});
+
+document.getElementById('copyShareBtn').addEventListener('click', function() {
+  const text = shareInput.value;
+
+  function fallbackCopy() {
+    shareInput.select();
+    shareInput.setSelectionRange(0, 99999);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    showToast(ok ? 'Link disalin' : 'Gagal menyalin. Salin manual ya.', ok ? 'success' : 'error');
+  }
+
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text)
+      .then(() => showToast('Link disalin', 'success'))
+      .catch(fallbackCopy);
+  } else {
+    fallbackCopy();
+  }
 });
 </script>
 {% endblock %}

@@ -1,5 +1,6 @@
 from flask import Blueprint, request, session, redirect, url_for, render_template, flash
 import bcrypt
+from models import get_conn, is_user_admin
 from models import get_conn
 
 auth_bp = Blueprint("auth", __name__)
@@ -27,6 +28,7 @@ def login():
         ):
             session["user_id"] = user["id"]
             session["username"] = username
+            session["is_admin"] = is_user_admin(user["id"])
             return redirect(url_for("files.dashboard"))
         flash("Username atau kata sandi salah.", "error")
     return render_template("auth.html", mode="login")
